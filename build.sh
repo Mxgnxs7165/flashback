@@ -45,5 +45,5 @@ jar cf "$stage/classes.jar" -C "$stage/classes" .
 "$tools/zipalign" -f 4 "$stage/unsigned.apk" "$stage/aligned.apk"
 
 mkdir -p build
-install -m 644 "$stage/aligned.apk" build/flashback-0.9-unsigned.apk
-printf '%s\n' 'Built build/flashback-0.9-unsigned.apk'
+install -m 644 "$stage/aligned.apk" build/flashback-0.9.1-unsigned.apk
+printf '%s\n' 'Built build/flashback-0.9.1-unsigned.apk'
