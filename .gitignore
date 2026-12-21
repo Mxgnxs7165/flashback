@@ -1,0 +1,16 @@
+/build/
+/.build-private/
+/.firma/
+/.env
+/.env.*
+/local.properties
+/keystore.properties
+*.aar
+*.apk
+*.class
+*.dex
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
