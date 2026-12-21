@@ -13,13 +13,13 @@ final class TrialPolicyTest {
 
     public static void main(String[] args) {
         String games = TrialPolicy.PACKAGE;
-        String model = TrialPolicy.MODEL;
-        String build = TrialPolicy.BUILD;
-        require(TrialPolicy.isTarget(games, games, model, build), "target process");
-        require(!TrialPolicy.isTarget("com.oplus.screenrecorder", games, model, build), "normal recorder");
-        require(!TrialPolicy.isTarget(games, games + ":other", model, build), "extra process");
-        require(!TrialPolicy.isTarget(games, games, model, "other"), "different firmware");
-        require(!TrialPolicy.isTarget(games, games, "CPH2707", build), "different phone");
+        require(TrialPolicy.isTarget(games, games, true), "main Assistant process");
+        require(!TrialPolicy.isTarget("com.oplus.screenrecorder", games, true), "normal recorder");
+        require(!TrialPolicy.isTarget(games, games + ":other", true), "extra Assistant process");
+        require(!TrialPolicy.isTarget(games, games, false), "secondary package in the main process");
+        require(TrialPolicy.supportsAssistantVersion(110000009L), "Assistant 11.0.9");
+        require(!TrialPolicy.supportsAssistantVersion(110000008L), "earlier Assistant version");
+        require(!TrialPolicy.supportsAssistantVersion(110000010L), "later Assistant version");
 
         require(TrialPolicy.isRetroOnly(true, false, false), "retro only");
         require(!TrialPolicy.isRetroOnly(false, false, false), "retro disabled");
