@@ -2,15 +2,16 @@ package local.mint.flashback60;
 
 final class TrialPolicy {
     static final String PACKAGE = "com.oplus.games";
-    static final String MODEL = "CPH2709";
-    static final String BUILD = "CPH2709_17.0.1.200(EX01)";
-    static final long VERSION_CODE = 110000009L;
+    private static final long ASSISTANT_VERSION_CODE = 110000009L;
 
     private TrialPolicy() {}
 
-    static boolean isTarget(String packageName, String process, String model, String build) {
-        return PACKAGE.equals(packageName) && PACKAGE.equals(process)
-                && MODEL.equals(model) && BUILD.equals(build);
+    static boolean isTarget(String packageName, String process, boolean firstPackage) {
+        return firstPackage && PACKAGE.equals(packageName) && PACKAGE.equals(process);
+    }
+
+    static boolean supportsAssistantVersion(long versionCode) {
+        return versionCode == ASSISTANT_VERSION_CODE;
     }
 
     static boolean isRetroOnly(boolean backRecording, boolean motionPhotos, boolean deathReplay) {

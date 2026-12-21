@@ -4,7 +4,6 @@ import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.os.Build;
 import android.util.Log;
 import android.widget.ImageView;
 
@@ -52,13 +51,7 @@ public final class FlashbackTrial extends XposedModule {
     }
 
     private boolean isTarget(PackageLoadedParam app) {
-        if (!TrialPolicy.PACKAGE.equals(process) || !TrialPolicy.PACKAGE.equals(app.getPackageName())) {
-            return false;
-        }
-        boolean target = app.isFirstPackage()
-                && TrialPolicy.isTarget(app.getPackageName(), process, Build.MODEL, Build.DISPLAY);
-        if (!target) log(Log.WARN, TAG, "Variante de Asistente fuera del alcance de la prueba.");
-        return target;
+        return TrialPolicy.isTarget(app.getPackageName(), process, app.isFirstPackage());
     }
 
     private void registerBootstrap(ClassLoader loader) {
@@ -70,11 +63,13 @@ public final class FlashbackTrial extends XposedModule {
                     Application context = (Application) chain.getThisObject();
                     long version = context.getPackageManager()
                             .getPackageInfo(TrialPolicy.PACKAGE, 0).getLongVersionCode();
-                    if (!installed && version == TrialPolicy.VERSION_CODE) {
-                        install(loader, context);
-                        installed = true;
-                    } else if (!installed) {
-                        log(Log.WARN, TAG, "Versión del Asistente fuera del alcance: " + version);
+                    if (!installed) {
+                        if (TrialPolicy.supportsAssistantVersion(version)) {
+                            install(loader, context);
+                            installed = true;
+                        } else {
+                            log(Log.WARN, TAG, "Versión del Asistente fuera del alcance: " + version);
+                        }
                     }
                 } catch (PackageManager.NameNotFoundException | ReflectiveOperationException
                          | RuntimeException | LinkageError | XposedFrameworkError error) {
@@ -110,6 +105,9 @@ public final class FlashbackTrial extends XposedModule {
         Field fps = request.getDeclaredField("g");
         Field profile = request.getDeclaredField("d");
         Field bitrate = request.getDeclaredField("h");
+        if (fps.getType() != int.class || profile.getType() != int.class || bitrate.getType() != float.class) {
+            throw new NoSuchFieldException("Tipos inesperados en los parámetros de grabación del Asistente");
+        }
         fps.setAccessible(true);
         profile.setAccessible(true);
         bitrate.setAccessible(true);
