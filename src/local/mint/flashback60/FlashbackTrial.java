@@ -203,37 +203,37 @@ public final class FlashbackTrial extends XposedModule {
     private void installMinutePlayback(ClassLoader loader, RetroDuration duration)
             throws ReflectiveOperationException {
         MinutePlayback playback = new MinutePlayback(loader, this::logSkipped);
-        HookHandle icon = hook(playback.setResource).intercept(chain -> {
+        // Let the native item finish its own drawable setup before applying the 60-second icon.
+        hook(playback.setResource).intercept(chain -> {
             int resource = (Integer) chain.getArg(0);
-            if ((resource != playback.icon15 && resource != playback.icon30) || !minuteSelected(duration)) {
-                return chain.proceed();
-            }
-            Object result = chain.proceed(new Object[]{playback.icon30});
-            try {
-                playback.showMinuteIcon((ImageView) chain.getThisObject());
-            } catch (RuntimeException error) {
-                logSkipped(error);
+            Object result = chain.proceed();
+            if (playback.isPlaybackIcon(resource) && minuteSelected(duration)) {
+                try {
+                    playback.showMinuteIcon(chain.getThisObject());
+                } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+                    logSkipped(error);
+                }
             }
             return result;
         });
+        duration.onChoiceChanged(() -> playback.refresh(() -> minuteSelected(duration)));
         try {
-            hook(playback.setAnimation).intercept(chain -> {
+            MinutePlayback.Animation animation = new MinutePlayback.Animation(loader);
+            hook(animation.setAnimation).intercept(chain -> {
                 int resource = (Integer) chain.getArg(0);
-                if ((resource == playback.animation15 || resource == playback.animation30)
-                        && minuteSelected(duration)) {
+                if (animation.isPlaybackAnimation(resource) && minuteSelected(duration)) {
                     try {
-                        playback.showMinuteAnimation((ImageView) chain.getThisObject());
+                        animation.showMinute((ImageView) chain.getThisObject());
                         return null;
-                    } catch (IOException | JSONException | ReflectiveOperationException | RuntimeException error) {
+                    } catch (IOException | JSONException | ReflectiveOperationException | RuntimeException
+                             | LinkageError error) {
                         logSkipped(error);
                     }
                 }
                 return chain.proceed();
             });
-            duration.onChoiceChanged(playback::refresh);
-        } catch (RuntimeException | LinkageError | XposedFrameworkError error) {
-            icon.unhook();
-            throw error;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError | XposedFrameworkError error) {
+            log(Log.WARN, TAG, "No se pudo habilitar la animación de 60 s.", error);
         }
     }
 

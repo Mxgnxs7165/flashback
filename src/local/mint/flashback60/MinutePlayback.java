@@ -21,6 +21,7 @@ import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 final class MinutePlayback {
@@ -44,12 +45,8 @@ final class MinutePlayback {
     };
 
     final Method setResource;
-    final Method setAnimation;
-    final int icon15;
-    final int icon30;
-    final int animation15;
-    final int animation30;
-    private final Method setAnimationFromJson;
+    private final int icon15;
+    private final int icon30;
     private final Field playbackItem;
     private final Method itemBinding;
     private final Field itemImage;
@@ -57,54 +54,89 @@ final class MinutePlayback {
     private final Field managerInstance;
     private final Method refreshImage;
     private final Consumer<Throwable> reportError;
-    private String animation;
 
     MinutePlayback(ClassLoader loader, Consumer<Throwable> reportError) throws ReflectiveOperationException {
         this.reportError = reportError;
-        Class<?> view = loader.loadClass("com.oplus.anim.EffectiveAnimationView");
-        setResource = view.getMethod("setImageResource", int.class);
-        setAnimation = view.getMethod("setAnimation", int.class);
-        setAnimationFromJson = view.getMethod("setAnimationFromJson", String.class, String.class);
-        isAnimating = view.getMethod("isAnimating");
         Class<?> drawables = loader.loadClass("gvd");
         icon15 = drawables.getField("B0").getInt(null);
         icon30 = drawables.getField("C0").getInt(null);
-        Class<?> raw = loader.loadClass("y3e");
-        animation15 = raw.getField("r").getInt(null);
-        animation30 = raw.getField("s").getInt(null);
         Class<?> manager = loader.loadClass("business.module.gamephoto.floatview.GamePhotoFloatManager");
         managerInstance = manager.getField("INSTANCE");
         playbackItem = manager.getDeclaredField("playbackView");
         playbackItem.setAccessible(true);
         refreshImage = manager.getDeclaredMethod("setPlayBackDrawable");
         refreshImage.setAccessible(true);
+        setResource = playbackItem.getType().getMethod("setImageResource", int.class);
         itemBinding = playbackItem.getType().getDeclaredMethod("getBinding");
         itemBinding.setAccessible(true);
         itemImage = itemBinding.getReturnType().getField("s");
+        isAnimating = itemImage.getType().getMethod("isAnimating");
     }
 
-    void refresh() {
+    boolean isPlaybackIcon(int resource) {
+        return resource == icon15 || resource == icon30;
+    }
+
+    void refresh(BooleanSupplier usesMinute) {
         try {
             Object item = playbackItem.get(null);
             if (item == null) return;
-            ImageView image = (ImageView) itemImage.get(itemBinding.invoke(item));
-            if (!(Boolean) isAnimating.invoke(image)) refreshImage.invoke(managerInstance.get(null));
-        } catch (ReflectiveOperationException | RuntimeException error) {
+            ImageView view = viewOf(item);
+            view.post(() -> {
+                try {
+                    if (playbackItem.get(null) != item || (Boolean) isAnimating.invoke(view)) return;
+                    if (usesMinute.getAsBoolean()) {
+                        showMinuteIcon(item);
+                    } else {
+                        refreshImage.invoke(managerInstance.get(null));
+                    }
+                } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+                    reportError.accept(error);
+                }
+            });
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             reportError.accept(error);
         }
     }
 
-    void showMinuteIcon(ImageView view) {
-        Drawable original = view.getDrawable();
+    private ImageView viewOf(Object item) throws ReflectiveOperationException {
+        return (ImageView) itemImage.get(itemBinding.invoke(item));
+    }
+
+    void showMinuteIcon(Object item) throws ReflectiveOperationException {
+        ImageView view = viewOf(item);
+        // Always use the stock 30-second artwork as the base, even when the native choice is 15.
+        Drawable original = view.getContext().getDrawable(icon30);
         if (original != null) view.setImageDrawable(new Icon(original));
     }
 
-    void showMinuteAnimation(ImageView view) throws IOException, JSONException, ReflectiveOperationException {
-        if (animation == null) animation = minuteAnimation(view.getResources());
-        setAnimationFromJson.invoke(view, animation, "mint_flashback_playback_60");
+    static final class Animation {
+        final Method setAnimation;
+        private final int animation15;
+        private final int animation30;
+        private final Method setAnimationFromJson;
+        private String minute;
+
+        Animation(ClassLoader loader) throws ReflectiveOperationException {
+            Class<?> view = loader.loadClass("com.oplus.anim.EffectiveAnimationView");
+            setAnimation = view.getMethod("setAnimation", int.class);
+            setAnimationFromJson = view.getMethod("setAnimationFromJson", String.class, String.class);
+            Class<?> raw = loader.loadClass("y3e");
+            animation15 = raw.getField("r").getInt(null);
+            animation30 = raw.getField("s").getInt(null);
+        }
+
+        boolean isPlaybackAnimation(int resource) {
+            return resource == animation15 || resource == animation30;
+        }
+
+        void showMinute(ImageView view) throws IOException, JSONException, ReflectiveOperationException {
+            if (minute == null) minute = minuteAnimation(view.getResources(), animation30);
+            setAnimationFromJson.invoke(view, minute, "mint_flashback_playback_60");
+        }
     }
 
-    private String minuteAnimation(Resources resources) throws IOException, JSONException {
+    private static String minuteAnimation(Resources resources, int animation30) throws IOException, JSONException {
         String original;
         try (InputStream stream = resources.openRawResource(animation30);
              ByteArrayOutputStream data = new ByteArrayOutputStream()) {

@@ -7,12 +7,10 @@ import android.view.View;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
-import java.text.NumberFormat;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
-import java.util.regex.Matcher;
 
 final class RetroDuration {
     static final long MINUTE_US = 60_000_000L;
@@ -211,9 +209,7 @@ final class RetroDuration {
         String fifteen = context.getString(seconds15Label.getInt(null));
         String thirty = context.getString(seconds30Label.getInt(null));
         Locale locale = context.getResources().getConfiguration().getLocales().get(0);
-        String sixty = Matcher.quoteReplacement(NumberFormat.getIntegerInstance(locale).format(60));
-        String minute = thirty.replaceFirst("\\p{Nd}+", sixty);
-        return new String[]{fifteen, thirty, minute.equals(thirty) ? "60 segundos" : minute};
+        return new String[]{fifteen, thirty, CaptureText.forLocale(locale).minuteLabel(locale, thirty)};
     }
 
     private static Method declared(Class<?> owner, String name) throws NoSuchMethodException {

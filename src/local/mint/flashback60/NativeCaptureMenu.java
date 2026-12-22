@@ -19,12 +19,12 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 final class NativeCaptureMenu {
     private static final String CATEGORY = "game_photo_record_category";
     private static final String KEY = "mint_flashback_fps_bitrate";
-    private static final String TITLE = "FPS y bitrate de retrospectiva";
     private static final int DIALOG_BACKGROUND = 0xff202124;
     private static final int DIALOG_TEXT = 0xfff1f3f4;
     private static final int DIALOG_MUTED = 0xffbdc1c6;
@@ -93,11 +93,12 @@ final class NativeCaptureMenu {
         if (!group.isInstance(category) || findPreference.invoke(fragment, KEY) != null) return false;
 
         Context context = (Context) requireContext.invoke(fragment);
+        CaptureText text = CaptureText.forLocale(locale(context));
         Object row = createRow.newInstance(context);
         setKey.invoke(row, KEY);
-        setTitle.invoke(row, TITLE);
+        setTitle.invoke(row, text.title);
         setPersistent.invoke(row, false);
-        setSummary.invoke(row, summary(CaptureSettings.read(preferences.getAll())));
+        setSummary.invoke(row, summary(CaptureSettings.read(preferences.getAll()), text));
 
         Object listener = Proxy.newProxyInstance(clickListener.getClassLoader(),
                 new Class<?>[]{clickListener}, (proxy, method, args) -> {
@@ -129,12 +130,14 @@ final class NativeCaptureMenu {
         LinearLayout parent = (LinearLayout) quality.getParent();
         if (parent.findViewWithTag(KEY) != null) return false;
 
-        View row = (View) createOverlayRow.newInstance(quality.getContext());
+        Context context = quality.getContext();
+        CaptureText text = CaptureText.forLocale(locale(context));
+        View row = (View) createOverlayRow.newInstance(context);
         row.setTag(KEY);
         setOverlayItemGravity.invoke(row, 1);
         setOverlayDivider.invoke(row, true);
-        setOverlayTitle.invoke(row, TITLE);
-        setOverlaySummary.invoke(row, summary(CaptureSettings.read(preferences.getAll())));
+        setOverlayTitle.invoke(row, text.title);
+        setOverlaySummary.invoke(row, summary(CaptureSettings.read(preferences.getAll()), text));
         row.setFocusable(true);
         row.setOnClickListener(view -> {
             try {
@@ -150,8 +153,10 @@ final class NativeCaptureMenu {
 
     private void showSettings(Context context, View anchor, Object row, Method summarySetter) {
         CaptureSettings current = CaptureSettings.read(preferences.getAll());
+        Locale locale = locale(context);
+        CaptureText text = CaptureText.forLocale(locale);
         AlertDialog.Builder builder = new AlertDialog.Builder(context, android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle(TITLE);
+                .setTitle(text.title);
         Context themed = builder.getContext();
         LinearLayout fields = new LinearLayout(themed);
         fields.setOrientation(LinearLayout.VERTICAL);
@@ -159,18 +164,18 @@ final class NativeCaptureMenu {
         fields.setPadding(padding, padding / 2, padding, padding / 3);
         fields.setFocusableInTouchMode(true);
 
-        EditText fps = addNumberField(fields, "Fotogramas por segundo",
+        EditText fps = addNumberField(fields, text.frameRate,
                 CaptureSettings.MIN_FPS + "–" + CaptureSettings.MAX_FPS, Integer.toString(current.fps));
-        EditText bitrate = addNumberField(fields, "Bitrate de vídeo (Mb/s)",
-                "Automático si está vacío", current.bitrate == CaptureSettings.AUTO_BITRATE
+        EditText bitrate = addNumberField(fields, text.videoBitrate,
+                text.automaticHint, current.bitrate == CaptureSettings.AUTO_BITRATE
                         ? "" : Integer.toString(current.bitrate));
 
         ScrollView scroll = new ScrollView(themed);
         scroll.addView(fields);
         scroll.setForceDarkAllowed(false);
         AlertDialog dialog = builder.setView(scroll)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton("Guardar", null)
+                .setNegativeButton(text.cancel, null)
+                .setPositiveButton(text.save, null)
                 .create();
         Window window = dialog.getWindow();
         GradientDrawable background = new GradientDrawable();
@@ -191,30 +196,33 @@ final class NativeCaptureMenu {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(DIALOG_ACCENT);
         fields.requestFocus();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-            Integer savedFps = validatedNumber(fps, CaptureSettings.MIN_FPS, CaptureSettings.MAX_FPS);
+            Integer savedFps = validatedNumber(fps, CaptureSettings.MIN_FPS, CaptureSettings.MAX_FPS, text, locale);
             if (savedFps == null) return;
             Integer savedBitrate = bitrate.getText().toString().trim().isEmpty()
                     ? Integer.valueOf(CaptureSettings.AUTO_BITRATE)
-                    : validatedNumber(bitrate, 1, CaptureSettings.MAX_BITRATE);
+                    : validatedNumber(bitrate, 1, CaptureSettings.MAX_BITRATE, text, locale);
             if (savedBitrate == null) return;
 
             CaptureSettings settings = new CaptureSettings(savedFps, savedBitrate);
             preferences.edit().putInt(CaptureSettings.FPS, settings.fps)
                     .putInt(CaptureSettings.BITRATE, settings.bitrate).apply();
             try {
-                summarySetter.invoke(row, summary(settings));
+                summarySetter.invoke(row, summary(settings, text));
             } catch (ReflectiveOperationException | RuntimeException error) {
                 reportError.accept(error);
             }
             dialog.dismiss();
-            Toast.makeText(context, "Se aplicará al volver a activar la retrospectiva.",
-                    Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, text.savedNotice, Toast.LENGTH_SHORT).show();
         });
     }
 
-    private static String summary(CaptureSettings settings) {
+    private static Locale locale(Context context) {
+        return context.getResources().getConfiguration().getLocales().get(0);
+    }
+
+    private static String summary(CaptureSettings settings, CaptureText text) {
         String bitrate = settings.bitrate == CaptureSettings.AUTO_BITRATE
-                ? "Bitrate automático" : settings.bitrate + " Mb/s";
+                ? text.automaticBitrate : settings.bitrate + " Mb/s";
         return settings.fps + " FPS · " + bitrate;
     }
 
@@ -238,14 +246,15 @@ final class NativeCaptureMenu {
         return input;
     }
 
-    private static Integer validatedNumber(EditText field, int minimum, int maximum) {
+    private static Integer validatedNumber(EditText field, int minimum, int maximum, CaptureText text,
+                                           Locale locale) {
         try {
             int number = Integer.parseInt(field.getText().toString().trim());
             if (number >= minimum && number <= maximum) return number;
         } catch (NumberFormatException invalidNumber) {
             // Show the same range error for empty, malformed, and oversized input.
         }
-        field.setError("Escribe un número entre " + minimum + " y " + maximum + ".");
+        field.setError(text.rangeError(locale, minimum, maximum));
         field.requestFocus();
         return null;
     }
