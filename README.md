@@ -1,10 +1,12 @@
-# Flashback 0.9.1
+# Flashback 0.9.2
 
 [Español](#español) · [English](#english)
 
 ## Español
 
 Flashback añade controles de calidad, FPS, bitrate y duración a la grabación en retrospectiva del Asistente de juegos.
+
+Probé la 0.9.2 y confirmé que el botón flotante muestra 60 s al seleccionar esa duración.
 
 La versión 0.9.1 elimina la restricción por modelo y compilación. Requiere Asistente de juegos `com.oplus.games` 11.0.9 (código `110000009`), Android 13 o posterior y LSPosed con API 102. El dispositivo debe ofrecer la grabación en retrospectiva y los componentes internos que usa el módulo.
 
@@ -24,7 +26,7 @@ Descarga [libxposed API 102.0.0 desde Maven Central](https://central.sonatype.co
 sh build.sh /ruta/a/api-102.0.0.aar
 ```
 
-El script ejecuta las pruebas y genera `build/flashback-0.9.1-unsigned.apk`. Firma tu copia con tu propia clave si quieres instalarla. Una copia con otra firma requiere desinstalar primero la APK oficial si ambas usan el mismo identificador de paquete.
+El script ejecuta las pruebas y genera `build/flashback-0.9.2-unsigned.apk`. Firma tu copia con tu propia clave si quieres instalarla. Una copia con otra firma requiere desinstalar primero la APK oficial si ambas usan el mismo identificador de paquete.
 
 ### Licencia
 
@@ -33,6 +35,8 @@ El código de Flashback se distribuye bajo [Apache License 2.0](LICENSE). [libxp
 ## English
 
 Flashback adds quality, frame rate, bitrate, and duration controls to retroactive recording in Game Assistant.
+
+I tested version 0.9.2 and confirmed that the floating button shows 60 s when that duration is selected.
 
 Version 0.9.1 removes the device model and firmware build restriction. It requires Game Assistant `com.oplus.games` 11.0.9 (version code `110000009`), Android 13 or later, and LSPosed with API 102. The device must provide retroactive recording and the internal components the module uses.
 
@@ -52,7 +56,7 @@ Download [libxposed API 102.0.0 from Maven Central](https://central.sonatype.com
 sh build.sh /path/to/api-102.0.0.aar
 ```
 
-The script runs the tests and produces `build/flashback-0.9.1-unsigned.apk`. Sign your copy with your own key to install it. If the package ID stays the same, uninstall the official APK before installing a copy with a different signature.
+The script runs the tests and produces `build/flashback-0.9.2-unsigned.apk`. Sign your copy with your own key to install it. If the package ID stays the same, uninstall the official APK before installing a copy with a different signature.
 
 ### License
 
