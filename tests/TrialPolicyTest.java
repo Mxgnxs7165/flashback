@@ -2,6 +2,7 @@ package local.mint.flashback60;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 final class TrialPolicyTest {
@@ -51,6 +52,20 @@ final class TrialPolicyTest {
         require(stored.fps == 60 && stored.bitrate == 32, "stored custom preferences");
         values.put(CaptureSettings.FPS, 120);
         require(CaptureSettings.read(values) == CaptureSettings.DEFAULT, "out-of-range settings rejected");
-        System.out.println("Scope and capture preference checks passed.");
+
+        Locale spanish = Locale.forLanguageTag("es-MX");
+        CaptureText englishText = CaptureText.forLocale(Locale.UK);
+        CaptureText spanishText = CaptureText.forLocale(spanish);
+        require("Save".equals(englishText.save), "English Assistant controls");
+        require("Guardar".equals(spanishText.save), "Spanish Assistant controls");
+        require("60 seconds".equals(englishText.minuteLabel(Locale.UK, "30 seconds")),
+                "reuse the English duration format");
+        require("60 seconds".equals(englishText.minuteLabel(Locale.UK, "Half a minute")),
+                "English duration fallback");
+        require("60 segundos".equals(spanishText.minuteLabel(spanish, "Medio minuto")),
+                "Spanish duration fallback");
+        require("Enter a number between 15 and 60.".equals(englishText.rangeError(Locale.UK, 15, 60)),
+                "English range error");
+        System.out.println("Scope, capture preference, and language checks passed.");
     }
 }
