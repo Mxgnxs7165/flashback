@@ -56,10 +56,20 @@ final class MinutePlayback {
     private final Consumer<Throwable> reportError;
 
     MinutePlayback(ClassLoader loader, Consumer<Throwable> reportError) throws ReflectiveOperationException {
+        this(loader, reportError, false);
+    }
+
+    MinutePlayback(ClassLoader loader, Consumer<Throwable> reportError, boolean assistant1124)
+            throws ReflectiveOperationException {
         this.reportError = reportError;
-        Class<?> drawables = loader.loadClass("gvd");
-        icon15 = drawables.getField("B0").getInt(null);
-        icon30 = drawables.getField("C0").getInt(null);
+        if (assistant1124) {
+            icon15 = 0x7f080c83;
+            icon30 = 0x7f080c84;
+        } else {
+            Class<?> drawables = loader.loadClass("gvd");
+            icon15 = drawables.getField("B0").getInt(null);
+            icon30 = drawables.getField("C0").getInt(null);
+        }
         Class<?> manager = loader.loadClass("business.module.gamephoto.floatview.GamePhotoFloatManager");
         managerInstance = manager.getField("INSTANCE");
         playbackItem = manager.getDeclaredField("playbackView");
@@ -69,7 +79,7 @@ final class MinutePlayback {
         setResource = playbackItem.getType().getMethod("setImageResource", int.class);
         itemBinding = playbackItem.getType().getDeclaredMethod("getBinding");
         itemBinding.setAccessible(true);
-        itemImage = itemBinding.getReturnType().getField("s");
+        itemImage = itemBinding.getReturnType().getField(assistant1124 ? "f" : "s");
         isAnimating = itemImage.getType().getMethod("isAnimating");
     }
 
@@ -118,12 +128,21 @@ final class MinutePlayback {
         private String minute;
 
         Animation(ClassLoader loader) throws ReflectiveOperationException {
+            this(loader, false);
+        }
+
+        Animation(ClassLoader loader, boolean assistant1124) throws ReflectiveOperationException {
             Class<?> view = loader.loadClass("com.oplus.anim.EffectiveAnimationView");
             setAnimation = view.getMethod("setAnimation", int.class);
             setAnimationFromJson = view.getMethod("setAnimationFromJson", String.class, String.class);
-            Class<?> raw = loader.loadClass("y3e");
-            animation15 = raw.getField("r").getInt(null);
-            animation30 = raw.getField("s").getInt(null);
+            if (assistant1124) {
+                animation15 = 0x7f110028;
+                animation30 = 0x7f110029;
+            } else {
+                Class<?> raw = loader.loadClass("y3e");
+                animation15 = raw.getField("r").getInt(null);
+                animation30 = raw.getField("s").getInt(null);
+            }
         }
 
         boolean isPlaybackAnimation(int resource) {

@@ -19,8 +19,11 @@ final class TrialPolicyTest {
         require(!TrialPolicy.isTarget(games, games + ":other", true), "extra Assistant process");
         require(!TrialPolicy.isTarget(games, games, false), "secondary package in the main process");
         require(TrialPolicy.supportsAssistantVersion(110000009L), "Assistant 11.0.9");
+        require(TrialPolicy.supportsAssistantVersion(110020004L), "Assistant 11.2.4");
         require(!TrialPolicy.supportsAssistantVersion(110000008L), "earlier Assistant version");
         require(!TrialPolicy.supportsAssistantVersion(110000010L), "later Assistant version");
+        require(!TrialPolicy.supportsAssistantVersion(110020005L), "unknown Assistant 11.2.x");
+        require(!TrialPolicy.supportsAssistantVersion(850880960L), "same version name with a different build");
 
         require(TrialPolicy.isRetroOnly(true, false, false), "retro only");
         require(!TrialPolicy.isRetroOnly(false, false, false), "retro disabled");

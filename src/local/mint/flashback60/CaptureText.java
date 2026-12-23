@@ -10,12 +10,12 @@ enum CaptureText {
             "FPS y bitrate de retrospectiva", "Fotogramas por segundo", "Bitrate de vídeo (Mb/s)",
             "Automático si está vacío", "Bitrate automático", "Guardar", "Cancelar",
             "Escribe un número entre %d y %d.", "Se aplicará al volver a activar la retrospectiva.",
-            "%s segundos"),
+            "%s segundos", "Resolución", "FPS", "Bitrate", "Automático"),
     ENGLISH(
             "Replay frame rate and bitrate", "Frames per second", "Video bitrate (Mb/s)",
             "Automatic if blank", "Automatic bitrate", "Save", "Cancel",
             "Enter a number between %d and %d.", "Applies when you turn retroactive recording back on.",
-            "%s seconds");
+            "%s seconds", "Resolution", "FPS", "Bitrate", "Automatic");
 
     private static final Pattern NUMBER = Pattern.compile("\\p{Nd}+");
 
@@ -27,12 +27,17 @@ enum CaptureText {
     final String save;
     final String cancel;
     final String savedNotice;
+    final String resolution;
+    final String fpsLabel;
+    final String bitrateLabel;
+    final String automatic;
     private final String rangeFormat;
     private final String secondsFormat;
 
     CaptureText(String title, String frameRate, String videoBitrate, String automaticHint,
                 String automaticBitrate, String save, String cancel, String rangeFormat,
-                String savedNotice, String secondsFormat) {
+                String savedNotice, String secondsFormat, String resolution, String fpsLabel,
+                String bitrateLabel, String automatic) {
         this.title = title;
         this.frameRate = frameRate;
         this.videoBitrate = videoBitrate;
@@ -42,6 +47,10 @@ enum CaptureText {
         this.cancel = cancel;
         this.rangeFormat = rangeFormat;
         this.savedNotice = savedNotice;
+        this.resolution = resolution;
+        this.fpsLabel = fpsLabel;
+        this.bitrateLabel = bitrateLabel;
+        this.automatic = automatic;
         this.secondsFormat = secondsFormat;
     }
 

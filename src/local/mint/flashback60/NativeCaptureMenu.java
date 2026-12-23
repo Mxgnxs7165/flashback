@@ -21,6 +21,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 final class NativeCaptureMenu {
     private static final String CATEGORY = "game_photo_record_category";
@@ -125,12 +126,12 @@ final class NativeCaptureMenu {
     }
 
     boolean addToOverlay(Object fragment) throws ReflectiveOperationException {
-        View quality = (View) qualityRow.get(overlayBinding.invoke(fragment));
-        if (!(quality.getParent() instanceof LinearLayout)) return false;
-        LinearLayout parent = (LinearLayout) quality.getParent();
+        View anchor = (View) qualityRow.get(overlayBinding.invoke(fragment));
+        if (!(anchor.getParent() instanceof LinearLayout)) return false;
+        LinearLayout parent = (LinearLayout) anchor.getParent();
         if (parent.findViewWithTag(KEY) != null) return false;
 
-        Context context = quality.getContext();
+        Context context = anchor.getContext();
         CaptureText text = CaptureText.forLocale(locale(context));
         View row = (View) createOverlayRow.newInstance(context);
         row.setTag(KEY);
@@ -146,7 +147,7 @@ final class NativeCaptureMenu {
                 reportError.accept(error);
             }
         });
-        parent.addView(row, parent.indexOfChild(quality) + 1, new LinearLayout.LayoutParams(
+        parent.addView(row, parent.indexOfChild(anchor) + 1, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         return true;
     }
@@ -170,31 +171,7 @@ final class NativeCaptureMenu {
                 text.automaticHint, current.bitrate == CaptureSettings.AUTO_BITRATE
                         ? "" : Integer.toString(current.bitrate));
 
-        ScrollView scroll = new ScrollView(themed);
-        scroll.addView(fields);
-        scroll.setForceDarkAllowed(false);
-        AlertDialog dialog = builder.setView(scroll)
-                .setNegativeButton(text.cancel, null)
-                .setPositiveButton(text.save, null)
-                .create();
-        Window window = dialog.getWindow();
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(DIALOG_BACKGROUND);
-        background.setCornerRadius(padding / 2f);
-        window.setBackgroundDrawable(background);
-        if (anchor != null) {
-            // The in-game panel owns a window rather than an activity.
-            WindowManager.LayoutParams attributes = window.getAttributes();
-            attributes.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
-            attributes.token = anchor.getWindowToken();
-            window.setAttributes(attributes);
-        }
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-                | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(DIALOG_MUTED);
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(DIALOG_ACCENT);
-        fields.requestFocus();
+        AlertDialog dialog = showDialog(builder, fields, anchor, text);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             Integer savedFps = validatedNumber(fps, CaptureSettings.MIN_FPS, CaptureSettings.MAX_FPS, text, locale);
             if (savedFps == null) return;
@@ -216,7 +193,63 @@ final class NativeCaptureMenu {
         });
     }
 
-    private static Locale locale(Context context) {
+    static void editNumber(Context context, View anchor, String title, String hint, int current,
+                           int minimum, int maximum, boolean allowAuto, IntConsumer save) {
+        Locale locale = locale(context);
+        CaptureText text = CaptureText.forLocale(locale);
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle(title);
+        Context themed = builder.getContext();
+        LinearLayout fields = new LinearLayout(themed);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        int padding = Math.round(24 * themed.getResources().getDisplayMetrics().density);
+        fields.setPadding(padding, padding / 2, padding, padding / 3);
+        fields.setFocusableInTouchMode(true);
+        EditText input = addNumberField(fields, title, hint, allowAuto && current == CaptureSettings.AUTO_BITRATE
+                ? "" : Integer.toString(current));
+        AlertDialog dialog = showDialog(builder, fields, anchor, text);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            Integer value = allowAuto && input.getText().toString().trim().isEmpty()
+                    ? Integer.valueOf(CaptureSettings.AUTO_BITRATE)
+                    : validatedNumber(input, minimum, maximum, text, locale);
+            if (value == null) return;
+            save.accept(value);
+            dialog.dismiss();
+            Toast.makeText(context, text.savedNotice, Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private static AlertDialog showDialog(AlertDialog.Builder builder, LinearLayout fields, View anchor,
+                                          CaptureText text) {
+        ScrollView scroll = new ScrollView(builder.getContext());
+        scroll.addView(fields);
+        scroll.setForceDarkAllowed(false);
+        AlertDialog dialog = builder.setView(scroll)
+                .setNegativeButton(text.cancel, null)
+                .setPositiveButton(text.save, null)
+                .create();
+        Window window = dialog.getWindow();
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(DIALOG_BACKGROUND);
+        background.setCornerRadius(Math.round(12 * fields.getResources().getDisplayMetrics().density));
+        window.setBackgroundDrawable(background);
+        if (anchor != null) {
+            // The in-game panel owns a window rather than an activity.
+            WindowManager.LayoutParams attributes = window.getAttributes();
+            attributes.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+            attributes.token = anchor.getWindowToken();
+            window.setAttributes(attributes);
+        }
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(DIALOG_MUTED);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(DIALOG_ACCENT);
+        fields.requestFocus();
+        return dialog;
+    }
+
+    static Locale locale(Context context) {
         return context.getResources().getConfiguration().getLocales().get(0);
     }
 

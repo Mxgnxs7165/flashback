@@ -65,7 +65,12 @@ public final class FlashbackTrial extends XposedModule {
                             .getPackageInfo(TrialPolicy.PACKAGE, 0).getLongVersionCode();
                     if (!installed) {
                         if (TrialPolicy.supportsAssistantVersion(version)) {
-                            install(loader, context);
+                            if (version == TrialPolicy.ASSISTANT_11_0_9) {
+                                install(loader, context);
+                            } else {
+                                new Assistant1124(this, loader, context, this::logSkipped).install();
+                                log(Log.INFO, TAG, "Ajustes de Flashback disponibles para el Asistente 11.2.4.");
+                            }
                             installed = true;
                         } else {
                             log(Log.WARN, TAG, "Versión del Asistente fuera del alcance: " + version);

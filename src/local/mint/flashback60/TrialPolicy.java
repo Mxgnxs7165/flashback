@@ -2,7 +2,8 @@ package local.mint.flashback60;
 
 final class TrialPolicy {
     static final String PACKAGE = "com.oplus.games";
-    private static final long ASSISTANT_VERSION_CODE = 110000009L;
+    static final long ASSISTANT_11_0_9 = 110000009L;
+    static final long ASSISTANT_11_2_4 = 110020004L;
 
     private TrialPolicy() {}
 
@@ -11,7 +12,7 @@ final class TrialPolicy {
     }
 
     static boolean supportsAssistantVersion(long versionCode) {
-        return versionCode == ASSISTANT_VERSION_CODE;
+        return versionCode == ASSISTANT_11_0_9 || versionCode == ASSISTANT_11_2_4;
     }
 
     static boolean isRetroOnly(boolean backRecording, boolean motionPhotos, boolean deathReplay) {
