@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://github.com/Xposed-Modules-Repo/io.github.mxgnxs7165.flashback/releases/download/15-0.9.6/flashback-0.9.6.apk"><img src="https://img.shields.io/badge/Download-signed%20APK-1f6feb?style=for-the-badge" alt="Download the signed APK"></a>
   <a href="https://github.com/Xposed-Modules-Repo/io.github.mxgnxs7165.flashback/releases/tag/15-0.9.6"><img src="https://img.shields.io/badge/Release-0.9.6-238636?style=for-the-badge" alt="Flashback 0.9.6 release notes"></a>
+  <a href="https://github.com/Xposed-Modules-Repo/io.github.mxgnxs7165.flashback/releases"><img src="https://img.shields.io/github/downloads/Xposed-Modules-Repo/io.github.mxgnxs7165.flashback/total?style=for-the-badge&amp;label=APK%20downloads&amp;color=8250df" alt="Total APK downloads on GitHub"></a>
 </p>
 
 <p align="center">
