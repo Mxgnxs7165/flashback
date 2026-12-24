@@ -215,7 +215,6 @@ final class NativeCaptureMenu {
             if (value == null) return;
             save.accept(value);
             dialog.dismiss();
-            Toast.makeText(context, text.savedNotice, Toast.LENGTH_SHORT).show();
         });
     }
 

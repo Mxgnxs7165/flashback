@@ -113,6 +113,14 @@ final class MinutePlayback {
         return (ImageView) itemImage.get(itemBinding.invoke(item));
     }
 
+    Method itemAnimation() throws NoSuchMethodException {
+        return playbackItem.getType().getDeclaredMethod("setAnimation", int.class);
+    }
+
+    ImageView playbackAnimationView(Object item) throws ReflectiveOperationException {
+        return playbackItem.get(null) == item ? viewOf(item) : null;
+    }
+
     void showMinuteIcon(Object item) throws ReflectiveOperationException {
         ImageView view = viewOf(item);
         // Always use the stock 30-second artwork as the base, even when the native choice is 15.

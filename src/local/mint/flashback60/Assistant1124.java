@@ -5,8 +5,11 @@ import android.content.SharedPreferences;
 import android.media.MediaCodec;
 import android.media.MediaCrypto;
 import android.media.MediaFormat;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.Surface;
+import android.view.View;
 import android.widget.ImageView;
 
 import org.json.JSONException;
@@ -37,6 +40,7 @@ final class Assistant1124 {
     private final Consumer<Throwable> reportError;
     private final Field feature;
     private final Method setDuration;
+    private final Method getDuration;
     private final Method getResolution;
     private final Method retro;
     private final Method motion;
@@ -44,6 +48,13 @@ final class Assistant1124 {
     private final Method highlights;
     private final Method gameState;
     private final Field gamePackage;
+    private final Field foregroundGame;
+    private final Field inGame;
+    private final Field backRecordingRequested;
+    private final Method stopBackRecording;
+    private final Method startBackRecording;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingRestart;
     private final MinutePlayback playback;
     private final ThreadLocal<CaptureSettings> scopedStart = new ThreadLocal<>();
     // Recorder callbacks may rebuild the encoder on another thread using this same configuration.
@@ -59,6 +70,7 @@ final class Assistant1124 {
         Class<?> featureClass = loader.loadClass("business.module.gamephoto.GamePhotoFeature");
         feature = featureClass.getField("INSTANCE");
         setDuration = featureClass.getMethod("setScreenBackCapTime", int.class);
+        getDuration = featureClass.getMethod("getScreenBackCapTime");
         getResolution = featureClass.getMethod("getRecordResolution");
         retro = featureClass.getMethod("getScreenBackCapSwitch");
         motion = featureClass.getMethod("getLivePhotoCapSwitch");
@@ -67,6 +79,12 @@ final class Assistant1124 {
         Class<?> games = loader.loadClass("ne3");
         gameState = games.getMethod("a");
         gamePackage = games.getField("g");
+        foregroundGame = games.getField("a");
+        inGame = games.getField("i");
+        Class<?> backRecorder = loader.loadClass("dqd");
+        backRecordingRequested = backRecorder.getField("a");
+        stopBackRecording = backRecorder.getMethod("d");
+        startBackRecording = featureClass.getMethod("tryStartBackRecord");
         playback = new MinutePlayback(loader, reportError, true);
     }
 
@@ -91,6 +109,9 @@ final class Assistant1124 {
         }
         Assistant1124Menu menu = new Assistant1124Menu(loader, preferences, this, reportError);
         MinutePlayback.Animation animation = new MinutePlayback.Animation(loader, true);
+        Method itemAnimation = playback.itemAnimation();
+        Method saveClip = loader.loadClass("business.module.gamephoto.floatview.GamePhotoFloatManager")
+                .getDeclaredMethod("onScreenBackCapClick");
         Method configure = MediaCodec.class.getMethod("configure", MediaFormat.class, Surface.class,
                 MediaCrypto.class, int.class);
         Method display = loader.loadClass("e61").getDeclaredMethod("c", encoderConfig);
@@ -142,11 +163,15 @@ final class Assistant1124 {
                 return chain.proceed();
             }));
             handles.add(module.hook(setDuration).intercept(chain -> {
+                Object owner = chain.getThisObject();
+                boolean wasMinute = usesMinute();
+                int previous = (Integer) getDuration.invoke(owner);
                 Object result = chain.proceed();
                 int duration = (Integer) chain.getArg(0);
                 if (duration == 15 || duration == 30) {
                     preferences.edit().putBoolean(MINUTE, false).apply();
                     playback.refresh(this::usesMinute);
+                    if (wasMinute || previous != duration) scheduleRetroRestart();
                 }
                 return result;
             }));
@@ -161,11 +186,16 @@ final class Assistant1124 {
                 }
                 return result;
             }));
-            handles.add(module.hook(animation.setAnimation).intercept(chain -> {
+            // The save button calls the item wrapper, which ART can inline into the click handler.
+            module.deoptimize(saveClip);
+            handles.add(module.hook(itemAnimation).intercept(chain -> {
                 if (animation.isPlaybackAnimation((Integer) chain.getArg(0)) && usesMinute()) {
                     try {
-                        animation.showMinute((ImageView) chain.getThisObject());
-                        return null;
+                        ImageView target = playback.playbackAnimationView(chain.getThisObject());
+                        if (target != null) {
+                            animation.showMinute(target);
+                            return null;
+                        }
                     } catch (IOException | JSONException | ReflectiveOperationException | RuntimeException
                              | LinkageError error) {
                         reportError.accept(error);
@@ -174,11 +204,55 @@ final class Assistant1124 {
                 return chain.proceed();
             }));
             menu.hook(module, handles);
+            installScreenshotRecovery(handles);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError | XposedFrameworkError error) {
             for (int index = handles.size() - 1; index >= 0; index--) {
                 handles.get(index).unhook();
             }
             throw error;
+        }
+    }
+
+    private void installScreenshotRecovery(List<HookHandle> handles) throws ReflectiveOperationException {
+        Class<?> manager = loader.loadClass("business.module.gamephoto.floatview.GamePhotoFloatManager");
+        Class<?> panel = loader.loadClass("business.module.gamephoto.panel.l");
+        Object owner = manager.getField("INSTANCE").get(null);
+        Object switches = feature.get(null);
+        Method main = switches.getClass().getMethod("getSwitch");
+        Method screenshot = switches.getClass().getMethod("getNormalCapSwitch");
+        Method recording = switches.getClass().getMethod("getScreenCapSwitch");
+        Method getView = manager.getMethod("getView");
+        Method show = manager.getMethod("showFloatView");
+        Method capturing = manager.getMethod("isCapturing");
+        Method singleTrigger = manager.getMethod("isSingleFeatureTriggerMode");
+        Method editing = manager.getDeclaredMethod("isInGunPadEditPage");
+        editing.setAccessible(true);
+
+        for (Method boundary : new Method[]{panel.getDeclaredMethod("onStop"),
+                manager.getDeclaredMethod("tryRecoverVisible")}) {
+            handles.add(module.hook(boundary).intercept(chain -> {
+                Object result = chain.proceed();
+                try {
+                    View view = (View) getView.invoke(owner);
+                    if (view != null && view.isAttachedToWindow()) view.post(() -> {
+                        try {
+                            if (view.getVisibility() == View.INVISIBLE && view.isAttachedToWindow()
+                                    && view == getView.invoke(owner) && (Boolean) main.invoke(switches)
+                                    && (Boolean) screenshot.invoke(switches) && !(Boolean) recording.invoke(switches)
+                                    && !(Boolean) motion.invoke(switches) && !(Boolean) retro.invoke(switches)
+                                    && !(Boolean) capturing.invoke(owner) && !(Boolean) singleTrigger.invoke(owner)
+                                    && !(Boolean) editing.invoke(owner)) {
+                                show.invoke(owner);
+                            }
+                        } catch (ReflectiveOperationException | RuntimeException error) {
+                            reportError.accept(error);
+                        }
+                    });
+                } catch (ReflectiveOperationException | RuntimeException error) {
+                    reportError.accept(error);
+                }
+                return result;
+            }));
         }
     }
 
@@ -266,6 +340,8 @@ final class Assistant1124 {
                                 format.getInteger(MediaFormat.KEY_HEIGHT), fps)) {
                     format.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
                     format.setInteger(MediaFormat.KEY_CAPTURE_RATE, fps);
+                    // A requested frame rate alone does not cap frames arriving from the display.
+                    format.setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, fps.floatValue());
                 } else {
                     frameRates.remove(config);
                     module.log(Log.WARN, "Flashback60Trial", "El codificador no admite " + fps
@@ -312,11 +388,53 @@ final class Assistant1124 {
     }
 
     void selectResolution(int resolution) {
+        boolean changed = displayedResolution() != resolution;
         preferences.edit().putInt(RESOLUTION, resolution).apply();
+        if (changed) scheduleRetroRestart();
+    }
+
+    void selectCaptureValue(boolean fps, int value) {
+        CaptureSettings current = CaptureSettings.read(preferences.getAll());
+        if (value == (fps ? current.fps : current.bitrate)) return;
+        preferences.edit().putInt(fps ? CaptureSettings.FPS : CaptureSettings.BITRATE, value).apply();
+        scheduleRetroRestart();
     }
 
     void selectMinute() {
+        boolean changed = !usesMinute();
         preferences.edit().putBoolean(MINUTE, true).apply();
         playback.refresh(this::usesMinute);
+        if (changed) scheduleRetroRestart();
+    }
+
+    private void scheduleRetroRestart() {
+        if (Looper.myLooper() != mainHandler.getLooper()) {
+            mainHandler.post(this::scheduleRetroRestart);
+            return;
+        }
+        try {
+            Object state = gameState.invoke(null);
+            String game = (String) foregroundGame.get(state);
+            if (game == null || game.isEmpty() || !inGame.getBoolean(state)
+                    || !backRecordingRequested.getBoolean(null) || !retroOnly()) return;
+            if (pendingRestart != null) mainHandler.removeCallbacks(pendingRestart);
+            pendingRestart = () -> {
+                pendingRestart = null;
+                try {
+                    Object current = gameState.invoke(null);
+                    if (!inGame.getBoolean(current) || !game.equals(foregroundGame.get(current))
+                            || !backRecordingRequested.getBoolean(null) || !retroOnly()) return;
+                    // The Assistant uses the same stop/start order to refresh its watermark policy.
+                    Object owner = feature.get(null);
+                    stopBackRecording.invoke(null);
+                    startBackRecording.invoke(owner);
+                } catch (ReflectiveOperationException | RuntimeException error) {
+                    reportError.accept(error);
+                }
+            };
+            mainHandler.postDelayed(pendingRestart, 350);
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            reportError.accept(error);
+        }
     }
 }

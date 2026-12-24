@@ -310,7 +310,7 @@ final class Assistant1124Menu {
                 fps ? CaptureSettings.MIN_FPS + "–" + CaptureSettings.MAX_FPS : text.automaticHint,
                 fps ? current.fps : current.bitrate, fps ? CaptureSettings.MIN_FPS : 1,
                 fps ? CaptureSettings.MAX_FPS : CaptureSettings.MAX_BITRATE, !fps, value -> {
-                    preferences.edit().putInt(fps ? CaptureSettings.FPS : CaptureSettings.BITRATE, value).apply();
+                    settings.selectCaptureValue(fps, value);
                     safely(() -> update.accept(fps ? value + " FPS" : bitrateValue(value, text)));
                 });
     }
